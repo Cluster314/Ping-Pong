@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080d18">
+<title>Ping Pong</title>
+<style>
+:root{color-scheme:dark;--bg:#080d18;--panel:#111b2c;--line:#263751;--mint:#00e6a8;--text:#edf5ff;--muted:#8da2bd}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0%,#172844 0%,var(--bg) 58%);color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif;display:grid;place-items:center;padding:24px}
+main{width:min(100%,1000px)}header{text-align:center;margin-bottom:20px}h1{font-size:clamp(2rem,5vw,3.4rem);letter-spacing:-.06em;margin:0}h1 span{color:var(--mint)}header p{margin:8px 0 0;color:var(--muted)}
+.game-shell{background:linear-gradient(145deg,#111d30,#0c1422);border:1px solid var(--line);border-radius:22px;padding:clamp(12px,2.5vw,24px);box-shadow:0 24px 80px #0008}
+.scoreboard{display:flex;justify-content:center;align-items:center;gap:clamp(35px,12vw,120px);padding:4px 0 18px}.score{text-align:center;min-width:70px}.score small{display:block;color:var(--muted);font-size:.72rem;font-weight:800;letter-spacing:.16em}.score strong{font-size:clamp(2rem,6vw,3rem);font-variant-numeric:tabular-nums}.colon{color:#536984;font-size:2rem}
+canvas{display:block;width:100%;aspect-ratio:16/9;background:#070d17;border:1px solid #263751;border-radius:12px;touch-action:none}
+.controls{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:18px}
+button{border:1px solid #334761;background:#1a2940;color:var(--text);font:inherit;font-weight:750;padding:11px 20px;border-radius:999px;cursor:pointer;transition:transform .15s,border-color .15s,background .15s}
+button:hover{transform:translateY(-2px);border-color:var(--mint)}button.primary{background:var(--mint);border-color:var(--mint);color:#032219}button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.help{text-align:center;color:var(--muted);font-size:.88rem;line-height:1.7;margin:16px 0 0}.help b{color:#dce8f7}
+.status{text-align:center;color:var(--mint);font-weight:700;min-height:1.4em;margin-top:10px;font-size:.9rem}
+@media(max-width:520px){body{padding:14px}.scoreboard{padding-bottom:12px}.controls button{padding:10px 15px}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Ping <span>Pong</span></h1><p>A tiny arcade classic. You versus the computer.</p></header>
+<section class="game-shell" aria-label="Ping Pong game">
+<div class="scoreboard"><div class="score"><small>YOU</small><strong id="playerScore">0</strong></div><div class="colon">:</div><div class="score"><small>CPU</small><strong id="cpuScore">0</strong></div></div>
+<canvas id="game" width="960" height="540" aria-label="Ping Pong court. Use W and S or the up and down arrow keys to move your paddle."></canvas>
+<div class="status" id="status" aria-live="polite">Press Start to play</div>
+<div class="controls"><button class="primary" id="startBtn">Start game</button><button id="pauseBtn">Pause</button><button id="resetBtn">Restart</button></div>
+<p class="help"><b>Move:</b> W / S or ↑ / ↓ &nbsp;·&nbsp; <b>First to 7 wins</b><br>On touch screens, drag your paddle up and down.</p>
+</section>
+</main>
+<script>
+(()=>{
+const canvas=document.querySelector('#game'),ctx=canvas.getContext('2d');
+const playerEl=document.querySelector('#playerScore'),cpuEl=document.querySelector('#cpuScore'),statusEl=document.querySelector('#status');
+const W=960,H=540, paddle={w:14,h:112}, player={x:34,y:H/2-paddle.h/2,score:0},cpu={x:W-48,y:H/2-paddle.h/2,score:0};
+let ball={x:W/2,y:H/2,r:10,vx:0,vy:0},running=false,paused=false,over=false,last=0,raf=0;
+const keys=new Set(), target={y:player.y+paddle.h/2};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function updateScore(){playerEl.textContent=player.score;cpuEl.textContent=cpu.score}
+function resetBall(direction){ball.x=W/2;ball.y=H/2;const speed=430;ball.vx=speed*(direction|| (Math.random()>.5?1:-1));ball.vy=(Math.random()-.5)*300}
+function reset(){player.score=0;cpu.score=0;player.y=cpu.y=H/2-paddle.h/2;over=false;paused=false;running=false;resetBall(1);updateScore();statusEl.textContent='Press Start to play';document.querySelector('#startBtn').textContent='Start game';draw()}
+function start(){if(over)reset();running=true;paused=false;statusEl.textContent='';document.querySelector('#startBtn').textContent='Playing';last=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(loop)}
+function pause(){if(!running)return;paused=!paused;if(paused){running=false;statusEl.textContent='Paused';document.querySelector('#startBtn').textContent='Resume'}else start()}
+function score(who){if(who==='player')player.score++;else cpu.score++;updateScore();if(player.score>=7||cpu.score>=7){over=true;running=false;statusEl.textContent=player.score>cpu.score?'You win! 🏆':'Computer wins! Try again!';document.querySelector('#startBtn').textContent='Play again';return}resetBall(who==='player'?-1:1);statusEl.textContent=who==='player'?'Point for you!':'Point for CPU!'}
+function update(dt){
+const move=(keys.has('ArrowUp')||keys.has('w')?1:0)-(keys.has('ArrowDown')||keys.has('s')?1:0);
+if(move)player.y+=move*570*dt;else player.y+=(target.y-paddle.h/2-player.y)*Math.min(1,dt*12);
+player.y=clamp(player.y,0,H-paddle.h);
+const cpuCenter=cpu.y+paddle.h/2, reaction=clamp((ball.x-(W*.53))/(W*.4),0,1);
+const aim=ball.vx>0?ball.y+ball.vy*.18: H/2;
+cpu.y+=clamp(aim-cpuCenter,-(250+reaction*150)*dt,(250+reaction*150)*dt);
+cpu.y=clamp(cpu.y,0,H-paddle.h);
+ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;
+if(ball.y-ball.r<0||ball.y+ball.r>H){ball.vy*=-1;ball.y=clamp(ball.y,ball.r,H-ball.r)}
+function hit(p,dir){if(ball.vx*dir<0&&ball.x-ball.r<p.x+paddle.w&&ball.x+ball.r>p.x&&ball.y+ball.r>p.y&&ball.y-ball.r<p.y+paddle.h){const offset=(ball.y-(p.y+paddle.h/2))/(paddle.h/2);const speed=Math.min(790,Math.hypot(ball.vx,ball.vy)*1.055+12);ball.vx=dir*speed*Math.cos(offset*.85);ball.vy=speed*Math.sin(offset*.85);ball.x=dir===1?p.x+paddle.w+ball.r:p.x-ball.r}}
+hit(player,1);hit(cpu,-1);
+if(ball.x<-ball.r)score('cpu');if(ball.x>W+ball.r)score('player');
+}
+function draw(){
+ctx.clearRect(0,0,W,H);ctx.fillStyle='#070d17';ctx.fillRect(0,0,W,H);
+ctx.setLineDash([12,16]);ctx.strokeStyle='#263751';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(W/2,20);ctx.lineTo(W/2,H-20);ctx.stroke();ctx.setLineDash([]);
+ctx.fillStyle='#00e6a8';ctx.beginPath();ctx.roundRect(player.x,player.y,paddle.w,paddle.h,7);ctx.fill();
+ctx.fillStyle='#8bb4ff';ctx.beginPath();ctx.roundRect(cpu.x,cpu.y,paddle.w,paddle.h,7);ctx.fill();
+ctx.shadowColor='#00e6a8';ctx.shadowBlur=22;ctx.fillStyle='#f1fff9';ctx.beginPath();ctx.arc(ball.x,ball.y,ball.r,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+if(!running){ctx.fillStyle='#91a7c2';ctx.font='600 19px system-ui';ctx.textAlign='center';ctx.fillText(over?'GAME OVER':paused?'PAUSED':'READY?',W/2,H/2+76)}
+}
+function loop(now){if(!running)return;const dt=Math.min((now-last)/1000,.03);last=now;update(dt);draw();if(running)raf=requestAnimationFrame(loop)}
+function pointer(e){const r=canvas.getBoundingClientRect();target.y=((e.clientY-r.top)/r.height)*H;target.y=clamp(target.y,0,H)}
+canvas.addEventListener('pointerdown',e=>{pointer(e);canvas.setPointerCapture(e.pointerId)});canvas.addEventListener('pointermove',e=>{if(e.buttons||e.pointerType==='touch')pointer(e)});
+window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['arrowup','arrowdown',' '].includes(k))e.preventDefault();keys.add(k);if(k===' '&&!e.repeat){if(running)pause();else start()}});window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));window.addEventListener('blur',()=>keys.clear());
+document.querySelector('#startBtn').addEventListener('click',start);document.querySelector('#pauseBtn').addEventListener('click',pause);document.querySelector('#resetBtn').addEventListener('click',reset);
+reset();})();
+</script>
+</body>
+</html>
