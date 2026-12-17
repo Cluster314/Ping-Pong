@@ -3,7 +3,7 @@
 A browser-based Pong game. Play against the computer and race to 7 points.
 
 ## Play
-Open [index.html](index.html) in a browser, or enable GitHub Pages to host it.
+[Play Ping Pong](cluster314.github.io/Ping-Pong)
 
 ## Controls
 - **W / S** or **↑ / ↓** — move your paddle
